@@ -90,7 +90,14 @@ def load_nlp():
 
 
 def read_text(path):
-    return Path(path).read_text(encoding="utf-8", errors="replace")
+    path = Path(path)
+    data = path.read_bytes()
+    if data[:4] in (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08") or b"\x00" in data[:4096]:
+        sys.exit(
+            f"{path}: binary file (for example .docx, .doc or .pdf) - not supported. "
+            "Save or copy the text into a .txt file and rerun."
+        )
+    return data.decode(encoding="utf-8", errors="replace")
 
 
 def collect_files(paths):
@@ -456,7 +463,11 @@ def cmd_eval(args):
         if len(files) >= 2:
             authors[d.name] = files
     if len(authors) < 2:
-        sys.exit("need at least two author directories, each with two or more files")
+        sys.exit(
+            "eval compares authors and needs at least two author directories under "
+            f"{root}, each with two or more .txt/.md files; found {len(authors)}. "
+            "For a single-author corpus use 'heldout' or 'check' instead."
+        )
     docs = {name: [(f.name, measure(read_text(f))) for f in files] for name, files in authors.items()}
 
     correct, total, per_author, details, usable = loo_run(docs, COMPARE_KEYS)

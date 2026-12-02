@@ -55,6 +55,37 @@ class UsageContract(unittest.TestCase):
             self.assertIn(command, out)
 
 
+class CliErrors(unittest.TestCase):
+    def test_check_on_docx_exits_with_clear_error_not_hang(self):
+        import io
+        import zipfile
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("word/document.xml", "<w:p/>")
+        tmp = Path(__import__("tempfile").mkdtemp()) / "draft.docx"
+        tmp.write_bytes(buf.getvalue())
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "check", str(tmp), "--profile", str(PROFILE_DIR)],
+            capture_output=True, text=True, timeout=30, cwd=ROOT,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        combined = proc.stdout + proc.stderr
+        self.assertIn("binary file", combined)
+        self.assertIn(".txt", combined)
+
+    def test_eval_single_author_error_names_the_alternatives(self):
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "eval", str(PROFILE_DIR)],
+            capture_output=True, text=True, cwd=ROOT,
+        )
+        self.assertNotEqual(proc.returncode, 0)
+        combined = proc.stdout + proc.stderr
+        self.assertIn("compares authors", combined)
+        self.assertIn("heldout", combined)
+        self.assertIn("check", combined)
+
+
 class MeasureSemantics(unittest.TestCase):
     def test_sentence_boundaries(self):
         cases = {
